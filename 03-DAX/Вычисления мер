@@ -1,0 +1,117 @@
+--Посчитать общую сумму продаж.
+Total Sales = SUM(Sales[Amount])
+--простая агрегация, работает в любом контексте фильтра.
+
+--Посчитать количество уникальных клиентов, сделавших заказ.
+Distinct Customers = DISTINCTCOUNT(Sales[CustomerID])
+--DISTINCTCOUNT считает уникальные значения, а не строки.
+
+--Посчитать средний чек (средняя сумма заказа).
+Avg Order Value = DIVIDE(SUM(Sales[Amount]), DISTINCTCOUNT(Sales[OrderID]))
+--DIVIDE защищает от деления на ноль. Не используйте AVERAGE(Sales[Amount]) — это среднее по строкам, а не по заказам.
+
+--Посчитать продажи только для категории «Electronics».
+Electronics Sales = CALCULATE([Total Sales], Products[Category] = "Electronics")
+--CALCULATE добавляет фильтр, перезаписывая существующий фильтр по этому же столбцу.
+
+--Посчитать долю каждой категории от общего итога.
+% of Total = DIVIDE([Total Sales], CALCULATE([Total Sales], ALL(Products[Category])))
+--ALL снимает фильтр по категории, возвращая общий итог. DIVIDE защищает от нуля.
+
+--Посчитать продажи за прошлый год.
+Sales PY = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date]))
+--Time Intelligence работает только с помеченной таблицей дат. SAMEPERIODLASTYEAR возвращает таблицу дат за аналогичный период.
+
+--Посчитать выручку как сумму произведений количества на цену.
+Revenue = SUMX(Sales, Sales[Quantity] * Sales[UnitPrice])
+--SUMX создаёт row context, выражение вычисляется построчно, затем суммируется.
+
+--Найти максимальную сумму продаж среди категорий.
+Max Category Sales = MAXX(VALUES(Products[Category]), CALCULATE([Total Sales]))
+--MAXX итерируется по категориям, CALCULATE выполняет context transition — превращает текущую категорию в фильтр.
+
+--Посчитать количество клиентов, у которых сумма продаж превышает 10 000.
+High Value Customers =
+COUNTROWS(
+    FILTER(
+        VALUES(Customers[CustomerID]),
+        CALCULATE([Total Sales]) > 10000
+    )
+)
+--FILTER итерируется по клиентам, CALCULATE считает продажи для каждого, COUNTROWS считает прошедших условие.
+
+--Накопительный итог по месяцам (Running Total).
+
+Running Total =
+CALCULATE(
+    [Total Sales],
+    FILTER(ALL('Date'[Date]), 'Date'[Date] <= MAX('Date'[Date]))
+)
+--Идея: ALL снимает фильтр по дате, FILTER возвращает все даты до текущей. MAX в контексте строки матрицы даёт последнюю дату текущего месяца.
+
+--Ранжировать продукты по продажам внутри каждой категории.
+Rank in Category =
+RANKX(
+    FILTER(ALL(Products[ProductName]), Products[Category] = MAX(Products[Category])),
+    [Total Sales],
+    ,
+    DESC,
+    Dense
+)
+--FILTER создаёт набор продуктов только текущей категории, RANKX ранжирует их по продажам.
+
+--Посчитать продажи по дате отгрузки, если активна связь по дате заказа.
+Sales by Ship Date =
+CALCULATE(
+    [Total Sales],
+    USERELATIONSHIP(Sales[ShipDate], 'Date'[Date])
+)
+--USERELATIONSHIP переключает неактивную связь на время вычисления.
+
+--Посчитать продажи за последние 30 дней скользящего окна.
+Rolling 30 Days =
+CALCULATE(
+    [Total Sales],
+    DATESINPERIOD('Date'[Date], MAX('Date'[Date]), -30, DAY)
+)
+--DATESINPERIOD возвращает таблицу дат за последние 30 дней от текущей даты.
+
+--Найти клиентов, которые покупали в этом году, но не покупали в прошлом.
+
+New Customers =
+COUNTROWS(
+    EXCEPT(
+        CALCULATETABLE(VALUES(Sales[CustomerID]), DATESYTD('Date'[Date])),
+        CALCULATETABLE(VALUES(Sales[CustomerID]), SAMEPERIODLASTYEAR(DATESYTD('Date'[Date])))
+    )
+)
+--EXCEPT возвращает клиентов, которые есть в текущем наборе, но отсутствуют в прошлогоднем.
+
+--Посчитать среднюю сумму продаж по категориям, игнорируя фильтры по продуктам.
+Avg Category Sales =
+AVERAGEX(
+    ALL(Products[Category]),
+    CALCULATE([Total Sales])
+)
+--ALL снимает фильтр по категории, AVERAGEX считает среднее среди категорий.
+
+--Определить, растёт ли сумма продаж месяц к месяцу (флаг «рост»).
+MoM Growth Flag =
+VAR CurrentMonth = [Total Sales]
+VAR PreviousMonth = CALCULATE([Total Sales], DATEADD('Date'[Date], -1, MONTH))
+RETURN
+    IF(CurrentMonth > PreviousMonth, "Рост", "Падение")
+--DATEADD сдвигает контекст на месяц назад. VAR позволяет не дублировать вычисления.
+
+--Посчитать конверсию
+Users View = 
+DISTINCTCOUNT(Events[user_id])
+
+Users Payment =
+CALCULATE(
+    DISTINCTCOUNT(Events[user_id]),
+    Events[event] = "payment"
+)
+Conversion Overall % = 
+DIVIDE([Users Payment], [Users View])
+--DIVIDE защищает от деления на ноль. Если Users View = BLANK, конверсия вернёт BLANK, а не ошибку.
