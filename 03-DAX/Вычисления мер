@@ -132,3 +132,39 @@ DIVIDE(
 Отклонение маржинальности п.п. = [Маржинальность %] - [Плановая маржинальность %]
 Маржинальность % (с нулём) = COALESCE([Маржинальность %], 0)
 Наценка % = DIVIDE([Прибыль], [Себестоимость])
+
+-- метрики для расчета поступления ДС
+
+Поступление ДС = SUM(FactCashInflow[AmountPaid])
+Поступление ДС (отсрочка 30 дней) =
+CALCULATE(
+    [Выручка],
+    DATEADD(DimDate[Date], 30, DAY)
+)
+Поступление ДС (построчно) =
+SUMX(
+    FactSales,
+    VAR PayDate = FactSales[SaleDate] + FactSales[PaymentTermDays]
+    RETURN
+        IF(
+            PayDate >= MIN(DimDate[Date]) && PayDate <= MAX(DimDate[Date]),
+            FactSales[Amount],
+            BLANK()
+        )
+)
+Дебиторская задолженность =
+CALCULATE(
+    [Выручка],
+    FILTER(FactSales, FactSales[PaymentStatus] <> "Paid")
+) - [Поступление ДС]
+--Или проще, если есть PaidAmount:
+Остаток к оплате = SUMX(FactSales, FactSales[Amount] - FactSales[PaidAmount])
+-- Коэфициент собираемости
+Collection Rate % = 
+DIVIDE(
+    [Поступление ДС],
+    CALCULATE([Выручка], ALL(DimDate))
+)
+
+
+
