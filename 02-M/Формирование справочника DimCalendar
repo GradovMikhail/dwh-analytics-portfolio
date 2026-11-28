@@ -1,0 +1,78 @@
+let
+    // === 1. ДИНАМИЧЕСКИЕ ГРАНИЦЫ (на основе таблицы Sales) ===
+    // Если хотите фиксированные границы, замените на #date(2024,1,1) и #date(2026,12,31)
+    MinDate = Date.StartOfYear(List.Min(Sales[SaleDate])),
+    MaxDate = Date.EndOfYear(List.Max(Sales[SaleDate])),
+    
+    // === 2. ФИНАНСОВЫЙ ГОД ===
+    // Месяц окончания финансового года. 12 = календарный год.
+    // 6 = финансовый год заканчивается 30 июня.
+    FiscalYearEndMonth = 12,
+    
+    // === 3. ПЕРВЫЙ ДЕНЬ НЕДЕЛИ ===
+    // Day.Monday = понедельник (ISO), Day.Sunday = воскресенье (США)
+    StartOfWeek = Day.Monday,
+    
+    // === 4. ГЕНЕРАЦИЯ СПИСКА ДАТ ===
+    DayCount = Duration.Days(MaxDate - MinDate) + 1,
+    DateList = List.Dates(MinDate, DayCount, #duration(1, 0, 0, 0)),
+    
+    // === 5. ПРЕОБРАЗОВАНИЕ В ТАБЛИЦУ ===
+    ToTable = Table.FromList(DateList, Splitter.SplitByNothing(), {"Date"}, null, ExtraValues.Error),
+    ChangedType = Table.TransformColumnTypes(ToTable, {{"Date", type date}}),
+    
+    // === 6. ДОБАВЛЕНИЕ СТОЛБЦОВ ===
+    // Порядковый номер дня (полезно для сортировки и вычислений)
+    AddDayIndex = Table.AddColumn(ChangedType, "DayIndex", each Number.From([Date]) - Number.From(MinDate) + 1, Int64.Type),
+    
+    // Год, месяц, день
+    AddYear = Table.AddColumn(AddDayIndex, "Year", each Date.Year([Date]), Int64.Type),
+    AddMonthNumber = Table.AddColumn(AddYear, "MonthNumber", each Date.Month([Date]), Int64.Type),
+    AddMonthName = Table.AddColumn(AddMonthNumber, "MonthName", each Date.MonthName([Date]), type text),
+    AddDayOfMonth = Table.AddColumn(AddMonthName, "DayOfMonth", each Date.Day([Date]), Int64.Type),
+    AddDayOfWeek = Table.AddColumn(AddDayOfMonth, "DayOfWeek", each Date.DayOfWeek([Date], StartOfWeek), Int64.Type),
+    AddDayName = Table.AddColumn(AddDayOfWeek, "DayName", each Date.DayOfWeekName([Date]), type text),
+    
+    // Квартал
+    AddQuarterNumber = Table.AddColumn(AddDayName, "QuarterNumber", each Date.QuarterOfYear([Date]), Int64.Type),
+    AddQuarterName = Table.AddColumn(AddQuarterNumber, "QuarterName", each "Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+    
+    // Год-месяц (полезно для сортировки по осям)
+    AddYearMonth = Table.AddColumn(AddQuarterName, "YearMonth", each Date.Year([Date]) * 100 + Date.Month([Date]), Int64.Type),
+    AddMonthYearLabel = Table.AddColumn(AddYearMonth, "MonthYearLabel", 
+        each Date.MonthName([Date]) & " " & Text.From(Date.Year([Date])), type text),
+    
+    // Год-квартал
+    AddYearQuarter = Table.AddColumn(AddMonthYearLabel, "YearQuarter", 
+        each Text.From(Date.Year([Date])) & "-Q" & Text.From(Date.QuarterOfYear([Date])), type text),
+    
+    // === 7. НЕДЕЛИ ===
+    AddWeekOfYear = Table.AddColumn(AddYearQuarter, "WeekOfYear", 
+        each Date.WeekOfYear([Date], StartOfWeek), Int64.Type),
+    AddWeekStart = Table.AddColumn(AddWeekOfYear, "WeekStart", 
+        each Date.StartOfWeek([Date], StartOfWeek), type date),
+    
+    // === 8. ФИНАНСОВЫЙ ГОД ===
+    AddFiscalYear = Table.AddColumn(AddWeekStart, "FiscalYear", 
+        each if Date.Month([Date]) <= FiscalYearEndMonth 
+             then Date.Year([Date]) 
+             else Date.Year([Date]) + 1, Int64.Type),
+    AddFiscalMonth = Table.AddColumn(AddFiscalYear, "FiscalMonthNumber", 
+        each Number.Mod(Date.Month([Date]) - FiscalYearEndMonth - 1 + 12, 12) + 1, Int64.Type),
+    
+    // === 9. ФЛАГИ ===
+    AddIsWeekend = Table.AddColumn(AddFiscalMonth, "IsWeekend", 
+        each Date.DayOfWeek([Date], StartOfWeek) >= 5, type logical),
+    AddIsToday = Table.AddColumn(AddIsWeekend, "IsToday", 
+        each [Date] = Date.From(DateTime.LocalNow()), type logical),
+    
+    // === 10. СОРТИРОВКА ===
+    Sorted = Table.Sort(AddIsToday, {{"Date", Order.Ascending}}),
+    
+    // === 11. ФИНАЛЬНЫЕ ТИПЫ ===
+    FinalTypes = Table.TransformColumnTypes(Sorted, {
+        {"Date", type date},
+        {"WeekStart", type date}
+    })
+in
+    FinalTypes
