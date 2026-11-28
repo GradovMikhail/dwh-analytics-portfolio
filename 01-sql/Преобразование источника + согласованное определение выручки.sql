@@ -1,5 +1,5 @@
--- преобразование источника + согласованное определение выручки
---Шаг 1. Дедупликация платежей по event_id с устойчивым порядком.
+-- РїСЂРµРѕР±СЂР°Р·РѕРІР°РЅРёРµ РёСЃС‚РѕС‡РЅРёРєР° + СЃРѕРіР»Р°СЃРѕРІР°РЅРЅРѕРµ РѕРїСЂРµРґРµР»РµРЅРёРµ РІС‹СЂСѓС‡РєРё
+--РЁР°Рі 1. Р”РµРґСѓРїР»РёРєР°С†РёСЏ РїР»Р°С‚РµР¶РµР№ РїРѕ event_id СЃ СѓСЃС‚РѕР№С‡РёРІС‹Рј РїРѕСЂСЏРґРєРѕРј.
 
 WITH payments_dedup AS (
     SELECT *
@@ -13,7 +13,7 @@ WITH payments_dedup AS (
     ) t
     WHERE rn = 1
 ),
---Шаг 2. Агрегация платежей до уровня заказа (без JOIN с позициями).
+--РЁР°Рі 2. РђРіСЂРµРіР°С†РёСЏ РїР»Р°С‚РµР¶РµР№ РґРѕ СѓСЂРѕРІРЅСЏ Р·Р°РєР°Р·Р° (Р±РµР· JOIN СЃ РїРѕР·РёС†РёСЏРјРё).
 
 payments_agg AS (
     SELECT
@@ -22,7 +22,7 @@ payments_agg AS (
     FROM payments_dedup
     GROUP BY order_id
 ),
---Шаг 3. Агрегация возвратов до уровня заказа.
+--РЁР°Рі 3. РђРіСЂРµРіР°С†РёСЏ РІРѕР·РІСЂР°С‚РѕРІ РґРѕ СѓСЂРѕРІРЅСЏ Р·Р°РєР°Р·Р°.
 
 returns_agg AS (
     SELECT
@@ -32,7 +32,7 @@ returns_agg AS (
     GROUP BY order_id
 ),
 
---Шаг 4. Соединение на уровне заказа + согласованное определение выручки.
+--РЁР°Рі 4. РЎРѕРµРґРёРЅРµРЅРёРµ РЅР° СѓСЂРѕРІРЅРµ Р·Р°РєР°Р·Р° + СЃРѕРіР»Р°СЃРѕРІР°РЅРЅРѕРµ РѕРїСЂРµРґРµР»РµРЅРёРµ РІС‹СЂСѓС‡РєРё.
 
 revenue AS (
     SELECT
@@ -40,12 +40,12 @@ revenue AS (
         o.amount AS order_amount,
         COALESCE(p.paid_amount, 0) AS paid_amount,
         COALESCE(r.returned_amount, 0) AS returned_amount,
-        -- Выручка = оплаченная часть минус возвраты (net, cash-based)
+        -- Р’С‹СЂСѓС‡РєР° = РѕРїР»Р°С‡РµРЅРЅР°СЏ С‡Р°СЃС‚СЊ РјРёРЅСѓСЃ РІРѕР·РІСЂР°С‚С‹ (net, cash-based)
         COALESCE(p.paid_amount, 0) - COALESCE(r.returned_amount, 0) AS revenue_net
     FROM orders o
     LEFT JOIN payments_agg p ON o.order_id = p.order_id
     LEFT JOIN returns_agg r ON o.order_id = r.order_id
-    WHERE o.status = 'Shipped'  -- согласованный статус
+    WHERE o.status = 'Shipped'  -- СЃРѕРіР»Р°СЃРѕРІР°РЅРЅС‹Р№ СЃС‚Р°С‚СѓСЃ
 )
 SELECT
     SUM(order_amount) AS total_orders_gross,
