@@ -1,1 +1,109 @@
+--Отфильтровать строки, где Amount > 1000.
+= Table.SelectRows(Source, each [Amount] > 1000)
+--each создаёт функцию, [Amount] — обращение к столбцу текущей строки.
 
+--Переименовать столбец CustName в CustomerName.
+= Table.RenameColumns(Source, {{"CustName", "CustomerName"}})
+--список списков {{"старое", "новое"}} позволяет переименовать несколько столбцов за раз.
+
+--Удалить столбцы InternalID и TempFlag.
+= Table.RemoveColumns(Source, {"InternalID", "TempFlag"})
+--второй аргумент — список имён столбцов.
+
+--Изменить тип столбца OrderDate на дату.
+= Table.TransformColumnTypes(Source, {{"OrderDate", type date}})
+--type date — это описание типа, а не функция. Для чисел — Int64.Type или type number.
+
+--Создать столбец FullName из FirstName и LastName.
+= Table.AddColumn(Source, "FullName", each [FirstName] & " " & [LastName], type text)
+--& — конкатенация строк. Третий аргумент type text задаёт тип нового столбца.
+
+--Создать столбец Segment: "High" если Amount > 5000, иначе "Low".
+= Table.AddColumn(Source, "Segment", each if [Amount] > 5000 then "High" else "Low", type text)
+--if ... then ... else ... — тернарный оператор M. Вложенные условия допускаются, но читаемее через Record или отдельную функцию.
+
+--Извлечь домен из email (user@example.com → example.com).
+= Table.AddColumn(Source, "Domain", each Text.AfterDelimiter([Email], "@"), type text)
+--Text.AfterDelimiter и Text.BeforeDelimiter — безопаснее, чем Text.Split, когда нужна только одна часть.
+
+--Разделить столбец Address по запятой на три части.
+= Table.SplitColumn(Source, "Address", Splitter.SplitTextByDelimiter(",", QuoteStyle.Csv), {"City", "Region", "Country"})
+--Splitter.SplitTextByDelimiter возвращает функцию-сплиттер, которую принимает Table.SplitColumn.
+
+--Объединить две таблицы (Orders и Customers) по CustomerID, оставив все строки из Orders (LEFT JOIN).
+= Table.NestedJoin(Orders, {"CustomerID"}, Customers, {"CustomerID"}, "CustData", JoinKind.LeftOuter)
+--Затем развернуть:
+= Table.ExpandTableColumn(Joined, "CustData", {"CustomerName", "Country"}, {"CustomerName", "Country"})
+--Table.NestedJoin создаёт вложенную таблицу, Table.ExpandTableColumn её разворачивает. Это два шага, а не один.
+
+--Объединить (append) две таблицы с одинаковой структурой: Sales2023 и Sales2024.
+= Table.Combine({Sales2023, Sales2024})
+--Table.Combine принимает список таблиц. Столбцы сопоставляются по имени, а не по позиции.
+
+--Посчитать сумму Amount по каждому CustomerID.
+= Table.Group(Source, {"CustomerID"}, {{"TotalAmount", each List.Sum([Amount]), type number}})
+--Table.Group принимает список группирующих столбцов и список агрегатов {имя, функция, тип}. [Amount] внутри each — это список значений столбца для текущей группы.
+
+--Превратить строки в столбцы: из таблицы (CustomerID, Month, Amount) сделать (CustomerID, Jan, Feb, Mar...).
+= Table.Pivot(Source, List.Distinct(Source[Month]), "Month", "Amount", List.Sum)
+--Table.Pivot принимает: таблицу, список значений для новых столбцов, столбец с именами, столбец со значениями, функцию агрегации (если есть дубликаты).
+
+--Обратная операция — unpivot: из широкой таблицы сделать длинную.
+= Table.UnpivotOtherColumns(Source, {"CustomerID"}, "Month", "Amount")
+--Table.UnpivotOtherColumns «переворачивает» все столбцы, кроме указанных. Это устойчивее, чем Table.Unpivot, где нужно перечислять все столбцы для сворачивания.
+
+--Создать функцию, которая очищает текст от цифр.
+let
+    CleanText = (input as text) as text =>
+        Text.Select(input, {"a".."z", "A".."Z", " "}),
+    Result = Table.TransformColumns(Source, {{"Name", CleanText, type text}})
+in
+    Result
+--Функция объявляется как (параметр as тип) as тип => тело. Text.Select оставляет только указанные символы.
+
+--Для каждой строки создать список из 3 элементов: [Amount], [Amount]*0.1, [Amount]*0.2.
+= Table.AddColumn(Source, "Tiers", each {[Amount], [Amount]*0.1, [Amount]*0.2}, type list)
+--Фигурные скобки {...} создают список. Тип type list сохраняет его как список, а не как текст.
+
+--Найти максимальное значение в списке Amount по всем строкам.
+= List.Max(Source[Amount])
+--Source[Amount] — это список значений столбца. List.Max, List.Sum, List.Average работают с такими списками напрямую.
+
+--Развернуть вложенный список Tiers (из задачи 4.2) в отдельные строки.
+= Table.ExpandListColumn(Source, "Tiers")
+--Table.ExpandListColumn создаёт по строке на каждый элемент списка. Если список пуст — строка становится null.
+
+--Обработать ошибки: если Amount не число, заменить на 0.
+= Table.TransformColumns(Source, {{"Amount", each try Number.From(_) otherwise 0, type number}})
+--try ... otherwise ... — конструкция обработки ошибок. _ — текущее значение в TransformColumns.
+
+--Динамически переименовать все столбцы: добавить префикс src_.ry-m
+= Table.TransformColumnNames(Source, each "src_" & _)
+--Table.TransformColumnNames принимает функцию, которая получает старое имя и возвращает новое. _ здесь — имя столбца, а не значение.
+
+--Создать календарь с финансовым годом, заканчивающимся 30 июня (фрагмент).
+= Table.AddColumn(Source, "FiscalYear", each if Date.Month([Date]) <= 6 then Date.Year([Date]) else Date.Year([Date]) + 1, Int64.Type)
+--Если месяц ≤ 6, финансовый год совпадает с календарным, иначе — следующий. Это ядро логики финансового календаря.
+
+--Рекурсивная функция: сгенерировать последовательность Фибоначчи до N.
+let
+    Fib = (n as number) as list =>
+        if n = 0 then {0}
+        else if n = 1 then {0, 1}
+        else 
+            let
+                prev = Fib(n - 1),
+                next = List.Last(prev) + List.Last(List.FirstN(prev, List.Count(prev) - 1))
+            in
+                prev & {next}
+in
+    Fib(10)
+--M поддерживает рекурсию через @ (self-reference), но в простых случаях достаточно прямого вызова. Для больших N рекурсия может быть медленной — лучше использовать List.Generate.
+
+--List.Generate: сгенерировать 10 дат, начиная с сегодняшней, с шагом 1 день.
+= List.Generate(
+    () => Date.From(DateTime.LocalNow()),
+    each _ < Date.AddDays(Date.From(DateTime.LocalNow()), 10),
+    each Date.AddDays(_, 1),
+    each _
+)
