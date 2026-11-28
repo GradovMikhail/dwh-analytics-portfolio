@@ -106,7 +106,6 @@ RETURN
 --Посчитать конверсию
 Users View = 
 DISTINCTCOUNT(Events[user_id])
-
 Users Payment =
 CALCULATE(
     DISTINCTCOUNT(Events[user_id]),
