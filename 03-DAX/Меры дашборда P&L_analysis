@@ -7,6 +7,7 @@
 Количество факт = SUM(FactOrderItems[Quantity])
 Выполнение плана по количеству % = DIVIDE([Количество факт], SUM(FactPlan[PlanQuantity]))
 Себестоимость = SUM(FactOrderItems[Cost])
+План прибыли = SUM(FactPlan[PlanProfit])
 Прибыль Gross = [Выручка Gross] - [Себестоимость]
 Маржинальность Gross % = DIVIDE([Прибыль Gross], [Выручка Gross])
 Количество заказов = DISTINCTCOUNT(FactOrderItems[OrderID])
