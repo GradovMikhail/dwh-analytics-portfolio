@@ -166,15 +166,15 @@ DIVIDE(
     CALCULATE([Выручка], ALL(DimDate))
 )
 --------------------------------------------------------------------------
-Выручка Gross = SUM(FactSalesLine[Amount])
+Выручка Gross = SUM(FactOrderItems[Amount])
 Выручка Net = [Выручка Gross] - SUM(FactReturnLine[ReturnAmount])
 План выручки = SUM(FactSalesPlan[PlanAmount])
 Выполнение плана по выручке % = DIVIDE([Выручка Gross], [План выручки])
-Количество факт = SUM(FactSalesLine[Quantity])
+Количество факт = SUM(FactOrderItems[Quantity])
 Выполнение плана по количеству % = DIVIDE([Количество факт], SUM(FactSalesPlan[PlanQuantity]))
-Прибыль = [Выручка Gross] - SUM(FactSalesLine[Cost])
+Прибыль = [Выручка Gross] - SUM(FactOrderItems[Cost])
 Маржинальность % = DIVIDE([Прибыль], [Выручка Gross])
-Средний чек = DIVIDE([Выручка Gross], DISTINCTCOUNT(FactSalesLine[OrderID]))
+Средний чек = DIVIDE([Выручка Gross], DISTINCTCOUNT(FactOrderItems[OrderID]))
 Прибыль Gross = [Выручка Gross] - [Себестоимость]
 
 Маржинальность Gross % = DIVIDE([Прибыль Gross], [Выручка Gross])
@@ -198,7 +198,7 @@ Return Rate % = DIVIDE([Возвраты сумма], [Выручка Gross])
 SUMX(
     FactReturnLine,
     VAR ReturnQty = FactReturnLine[ReturnQuantity]
-    VAR SaleLine = RELATED(FactSalesLine)
+    VAR SaleLine = RELATED(FactOrderItems)
     VAR SoldQty = SaleLine[Quantity]
     VAR SaleCost = SaleLine[Cost]
     RETURN
