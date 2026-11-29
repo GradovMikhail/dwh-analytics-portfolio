@@ -1,20 +1,20 @@
 
 Выручка Gross = SUM(FactOrderItems[Amount])
 Выручка Net = [Выручка Gross] - SUM(FactReturns[ReturnAmount])
-План выручки = SUM(FactSalesPlan[PlanAmount])
+План выручки = SUM(FactPlan[PlanRevenue])
 Выполнение плана по выручке % = DIVIDE([Выручка Gross], [План выручки])
 Количество факт = SUM(FactOrderItems[Quantity])
 Выполнение плана по количеству % = DIVIDE([Количество факт], SUM(FactPlan[PlanQuantity]))
-Прибыль = [Выручка Gross] - SUM(FactOrderItems[Cost])
-Маржинальность % = DIVIDE([Прибыль], [Выручка Gross])
-Средний чек = DIVIDE([Выручка Gross], DISTINCTCOUNT(FactOrderItems[OrderID]))
+Себестоимость = SUM(FactOrderItems[Cost])
 Прибыль Gross = [Выручка Gross] - [Себестоимость]
-
 Маржинальность Gross % = DIVIDE([Прибыль Gross], [Выручка Gross])
+Количество заказов = DISTINCTCOUNT(FactOrderItems[OrderID])
+Средний чек = DIVIDE([Выручка Gross], [Количество заказов])
+
 
 Return Rate % = DIVIDE([Возвраты сумма], [Выручка Gross])
 
-Себестоимость возвратов = SUM(FactReturns[ReturnCost])  -- если есть
+//Себестоимость возвратов = SUM(FactReturns[ReturnCost])  -- если есть
 Прибыль Net = ([Выручка Gross] - [Возвраты сумма]) - ([Себестоимость Gross] - [Себестоимость возвратов])
 Маржинальность Net % = DIVIDE([Прибыль Net], [Выручка Net])
 
