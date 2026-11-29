@@ -21,3 +21,11 @@ let
     TransformColumnTypes = Table.TransformColumnTypes(dbo_FactPlan, {{"PlanRevenue", type number},{"PlanCost", type number}, {"PlanProfit", type number}}, "en-RU")
 in
     TransformColumnTypes
+
+--FactOpex
+let
+    Источник = Sql.Database("GRADOV\SQLEXPRESS", "DMA"),
+    dbo_FactOpex = Источник{[Schema="dbo",Item="FactOpex"]}[Data],
+    TransformColumnTypes = Table.TransformColumnTypes(dbo_FactOpex, {{"Rent", type number},{"Salaries", type number}, {"Marketing", type number}, {"Other", type number}}, "en-RU")
+in
+    TransformColumnTypes
