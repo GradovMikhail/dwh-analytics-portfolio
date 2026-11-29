@@ -5,3 +5,11 @@ let
     TransformColumnTypes = Table.TransformColumnTypes(dbo_FactOrderItems, {{"UnitPrice", type number},{"Amount", type number}, {"Cost", type number}}, "en-RU")
 in
     TransformColumnTypes
+
+--FactReturns
+let
+    Источник = Sql.Database("GRADOV\SQLEXPRESS", "DMA"),
+    dbo_FactReturns = Источник{[Schema="dbo",Item="FactReturns"]}[Data],
+    TransformColumnTypes = Table.TransformColumnTypes(dbo_FactReturns, {{"ReturnAmount", type number}}, "en-RU")
+in
+    TransformColumnTypes
