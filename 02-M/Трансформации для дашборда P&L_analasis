@@ -13,3 +13,11 @@ let
     TransformColumnTypes = Table.TransformColumnTypes(dbo_FactReturns, {{"ReturnAmount", type number}}, "en-RU")
 in
     TransformColumnTypes
+
+--FactPlan
+let
+    Источник = Sql.Database("GRADOV\SQLEXPRESS", "DMA"),
+    dbo_FactPlan = Источник{[Schema="dbo",Item="FactPlan"]}[Data],
+    TransformColumnTypes = Table.TransformColumnTypes(dbo_FactPlan, {{"PlanRevenue", type number},{"PlanCost", type number}, {"PlanProfit", type number}}, "en-RU")
+in
+    TransformColumnTypes
