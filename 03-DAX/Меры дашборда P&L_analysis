@@ -26,13 +26,12 @@ Return Rate % = DIVIDE([Возвраты сумма], [Выручка Gross])
 
 Return Rate % = DIVIDE([Возвраты сумма], [Выручка Gross])
 
-Себестоимость возвратов =
+Себестоимость возвратов = 
 SUMX(
     FactReturns,
     VAR ReturnQty = FactReturns[ReturnQuantity]
-    VAR SaleLine = RELATED(FactOrderItems)
-    VAR SoldQty = SaleLine[Quantity]
-    VAR SaleCost = SaleLine[Cost]
+    VAR SoldQty   = LOOKUPVALUE(FactOrderItems[Quantity], FactOrderItems[OrderItemKey], FactReturns[OrderItemKey])
+    VAR SaleCost  = LOOKUPVALUE(FactOrderItems[Cost],     FactOrderItems[OrderItemKey], FactReturns[OrderItemKey])
     RETURN
         DIVIDE(ReturnQty * SaleCost, SoldQty)
 )
