@@ -1,0 +1,7 @@
+--FactOrderItems
+let
+    Источник = Sql.Database("GRADOV\SQLEXPRESS", "DMA"),
+    dbo_FactOrderItems = Источник{[Schema="dbo",Item="FactOrderItems"]}[Data],
+    TransformColumnTypes = Table.TransformColumnTypes(dbo_FactOrderItems, {{"UnitPrice", type number},{"Amount", type number}, {"Cost", type number}}, "en-RU")
+in
+    TransformColumnTypes
