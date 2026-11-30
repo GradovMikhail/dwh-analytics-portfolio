@@ -106,11 +106,15 @@ Drop-off Checkout→Payment = [Users Checkout] - [Users Payment]
 
 ----------------------------------------------------------------------------------------
 
+
+
 ARPU = 
 DIVIDE(
     SUM(FactSales[Amount]),
     DISTINCTCOUNT(FactSales[CustomerID])
 )
+
+ARPPU - (Average Revenue Per Paying User) — средняя выручка на платящего пользователя.
 
 ARPPU =
 CALCULATE(
