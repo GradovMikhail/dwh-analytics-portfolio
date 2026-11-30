@@ -106,14 +106,21 @@ Drop-off Checkout→Payment = [Users Checkout] - [Users Payment]
 
 ----------------------------------------------------------------------------------------
 
-LTV (Lifetime Value) — пожизненная ценность клиента. 
-Это метрика того, сколько прибыли/выручки приносит клиент за всё время взаимодействия с продуктом.
-
 ARPU = 
 DIVIDE(
     SUM(FactSales[Amount]),
     DISTINCTCOUNT(FactSales[CustomerID])
 )
+
+ARPPU =
+CALCULATE(
+    DIVIDE([Выручка], [Users Payment]),
+    Events[EventType] = "payment"
+)
+
+
+LTV (Lifetime Value) — пожизненная ценность клиента. 
+Это метрика того, сколько прибыли/выручки приносит клиент за всё время взаимодействия с продуктом.
 
 Средний срок жизни (месяцы) = 
 DIVIDE(1, [Churn Rate])
