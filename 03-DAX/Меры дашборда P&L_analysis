@@ -104,6 +104,94 @@ Drop-off View→Cart = [Users View] - [Users Cart]
 Drop-off Cart→Checkout = [Users Cart] - [Users Checkout]
 Drop-off Checkout→Payment = [Users Checkout] - [Users Payment]
 
+----------------------------------------------------------------------------------------
+
+LTV (Lifetime Value) — пожизненная ценность клиента. 
+Это метрика того, сколько прибыли/выручки приносит клиент за всё время взаимодействия с продуктом.
+
+ARPU = 
+DIVIDE(
+    SUM(FactSales[Amount]),
+    DISTINCTCOUNT(FactSales[CustomerID])
+)
+
+Средний срок жизни (месяцы) = 
+DIVIDE(1, [Churn Rate])
+
+LTV = [ARPU] * [Средний срок жизни]
+
+Churn Rate = 
+DIVIDE(
+    [Ушедшие клиенты],
+    [Клиенты на начало периода]
+)
+
+Клиенты на начало периода =
+VAR PeriodStart = MIN(Dates[Date])
+RETURN
+    CALCULATE(
+        DISTINCTCOUNT(FactSales[CustomerID]),
+        FactSales[SaleDate] < PeriodStart,
+        REMOVEFILTERS(Dates)  -- снимаем фильтр по датам периода
+    )
+
+Ушедшие клиенты =
+VAR PeriodStart = MIN(Dates[Date])
+VAR PeriodEnd = MAX(Dates[Date])
+VAR CustomersBefore =
+    CALCULATETABLE(
+        VALUES(FactSales[CustomerID]),
+        FactSales[SaleDate] < PeriodStart,
+        REMOVEFILTERS(Dates)
+    )
+VAR CustomersInPeriod =
+    CALCULATETABLE(
+        VALUES(FactSales[CustomerID]),
+        FactSales[SaleDate] >= PeriodStart,
+        FactSales[SaleDate] <= PeriodEnd,
+        REMOVEFILTERS(Dates)
+    )
+RETURN
+    COUNTROWS(EXCEPT(CustomersBefore, CustomersInPeriod))
+
+
+Затраты на привлечение = SUM(FactMarketing[Cost])
+
+Новые клиенты = 
+CALCULATE(
+    DISTINCTCOUNT(FactSales[CustomerID]),
+    FactSales[IsFirstPurchase] = 1
+)
+
+CAC (Customer Acquisition Cost) — стоимость привлечения одного клиента. 
+Это ключевая метрика юнит-экономики: она показывает, сколько денег компания тратит на маркетинг и продажи, чтобы получить одного нового платящего клиента.
+
+CAC = DIVIDE([Затраты на привлечение], [Новые клиенты])
+
+Новые клиенты =
+VAR MinDate = MIN(Dates[Date])
+RETURN
+    COUNTROWS(
+        FILTER(
+            VALUES(Customers[CustomerID]),
+            CALCULATE(MIN(FactSales[SaleDate])) >= MinDate
+        )
+    )
+
+CAC by Channel =
+DIVIDE(
+    CALCULATE([Затраты на привлечение], ALLEXCEPT(FactMarketing, FactMarketing[Channel])),
+    CALCULATE([Новые клиенты], ALLEXCEPT(FactSales, FactSales[Channel]))
+)
+
+LTV / CAC = DIVIDE([LTV], [CAC]) 
+
+< 1	Теряете деньги на каждом клиенте
+1–3	На грани, нужно оптимизировать маркетинг или повышать LTV
+> 3	Здоровый баланс (стандарт SaaS)
+> 5	Возможно, недоинвестируете в рост
+
+
 
 
 
