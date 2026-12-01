@@ -153,7 +153,7 @@ VAR Result =
 RETURN
     COALESCE(Result, 0)
 
-Ушедшие клиенты =
+Ушедшие клиенты = 
 VAR PeriodStart = MIN(DimDate[Date])
 VAR PeriodEnd = MAX(DimDate[Date])
 VAR CustomersBefore =
@@ -172,7 +172,7 @@ VAR CustomersInPeriod =
         REMOVEFILTERS(FactOrderItems)
     )
 RETURN
-    COUNTROWS(EXCEPT(CustomersBefore, CustomersInPeriod))
+    COALESCE(COUNTROWS(EXCEPT(CustomersBefore, CustomersInPeriod)), 0)
 
 Churn Rate =
 VAR Churn = DIVIDE([Ушедшие клиенты], [Клиенты на начало периода])
