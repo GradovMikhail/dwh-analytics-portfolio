@@ -185,12 +185,21 @@ CAC (Customer Acquisition Cost) — стоимость привлечения о
 CAC = DIVIDE([Затраты на привлечение], [Новые клиенты])
 
 Новые клиенты =
-VAR MinDate = MIN(DimDate[Date])
+VAR PeriodStart = MIN(DimDate[Date])
+VAR PeriodEnd = MAX(DimDate[Date])
 RETURN
     COUNTROWS(
         FILTER(
-            VALUES(DimUser[UserKey]),
-            CALCULATE(MIN(FactOrderItems[OrderDate])) >= MinDate
+            VALUES(FactOrderItems[UserKey]),
+            CALCULATE(
+                MIN(FactOrderItems[OrderDate]),
+                REMOVEFILTERS(DimDate)   -- снимаем фильтр по датам периода
+            ) >= PeriodStart
+            &&
+            CALCULATE(
+                MIN(FactOrderItems[OrderDate]),
+                REMOVEFILTERS(DimDate)
+            ) <= PeriodEnd
         )
     )
 
