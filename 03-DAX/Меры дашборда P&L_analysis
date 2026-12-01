@@ -27,6 +27,16 @@ SUMX(
 Маржинальность Net % = DIVIDE([Прибыль Net], [Выручка Gross] - [Возвраты сумма])
 
 -------------------------------------------------------------------------------------------------------------------
+
+Клиентов = DISTINCTCOUNT(FactEvents[UserKey])
+
+-- Общие уникальные клиенты
+Клиентов = 
+VAR CuctomerSales = VALUES(FactOrderItems[UserKey])
+VAR CustomerOrders = VALUES(FactEvents[UserKey])
+RETURN
+    COUNTROWS(INTERSECT(CuctomerSales, CustomerOrders))
+
 -- Базовые меры (уникальные пользователи на шаге):
 Users View = 
 CALCULATE(
@@ -137,30 +147,31 @@ DIVIDE(
     [Клиенты на начало периода]
 )
 
-Клиенты на начало периода =
-VAR PeriodStart = MIN(Dates[Date])
+Клиенты на начало периода = 
+VAR PeriodStart = MIN(DimDate[Date])
 RETURN
     CALCULATE(
-        DISTINCTCOUNT(FactSales[CustomerID]),
-        FactSales[SaleDate] < PeriodStart,
-        REMOVEFILTERS(Dates)  -- снимаем фильтр по датам периода
+        DISTINCTCOUNT(FactOrderItems[UserKey]),
+        FactOrderItems[OrderDate] < PeriodStart,
+        REMOVEFILTERS(DimDate)  -- снимаем фильтр по датам периода
     )
 
 Ушедшие клиенты =
-VAR PeriodStart = MIN(Dates[Date])
-VAR PeriodEnd = MAX(Dates[Date])
+VAR PeriodStart = MIN(DimDate[Date])
+VAR PeriodEnd = MAX(DimDate[Date])
 VAR CustomersBefore =
     CALCULATETABLE(
-        VALUES(FactSales[CustomerID]),
-        FactSales[SaleDate] < PeriodStart,
-        REMOVEFILTERS(Dates)
+        VALUES(FactOrderItems[UserKey]),
+        FactOrderItems[OrderDate] < PeriodStart,
+        REMOVEFILTERS(DimDate)
     )
+
 VAR CustomersInPeriod =
     CALCULATETABLE(
-        VALUES(FactSales[CustomerID]),
-        FactSales[SaleDate] >= PeriodStart,
-        FactSales[SaleDate] <= PeriodEnd,
-        REMOVEFILTERS(Dates)
+        VALUES(FactOrderItems[UserKey]),
+        FactOrderItems[OrderDate] >= PeriodStart,
+        FactOrderItems[OrderDate] <= PeriodEnd,
+        REMOVEFILTERS(DimDate)
     )
 RETURN
     COUNTROWS(EXCEPT(CustomersBefore, CustomersInPeriod))
@@ -168,24 +179,18 @@ RETURN
 
 Затраты на привлечение = SUM(FactMarketing[Cost])
 
-Новые клиенты = 
-CALCULATE(
-    DISTINCTCOUNT(FactSales[CustomerID]),
-    FactSales[IsFirstPurchase] = 1
-)
-
 CAC (Customer Acquisition Cost) — стоимость привлечения одного клиента. 
 Это ключевая метрика юнит-экономики: она показывает, сколько денег компания тратит на маркетинг и продажи, чтобы получить одного нового платящего клиента.
 
 CAC = DIVIDE([Затраты на привлечение], [Новые клиенты])
 
 Новые клиенты =
-VAR MinDate = MIN(Dates[Date])
+VAR MinDate = MIN(DimDate[Date])
 RETURN
     COUNTROWS(
         FILTER(
-            VALUES(Customers[CustomerID]),
-            CALCULATE(MIN(FactSales[SaleDate])) >= MinDate
+            VALUES(DimUser[UserKey]),
+            CALCULATE(MIN(FactOrderItems[OrderDate])) >= MinDate
         )
     )
 
