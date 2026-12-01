@@ -141,20 +141,17 @@ DIVIDE(1, [Churn Rate])
 
 LTV = [ARPU] * [Средний срок жизни]
 
-Churn Rate = 
-DIVIDE(
-    [Ушедшие клиенты],
-    [Клиенты на начало периода]
-)
-
-Клиенты на начало периода = 
+Клиенты на начало периода =
 VAR PeriodStart = MIN(DimDate[Date])
-RETURN
+VAR Result =
     CALCULATE(
         DISTINCTCOUNT(FactOrderItems[UserKey]),
         FactOrderItems[OrderDate] < PeriodStart,
-        REMOVEFILTERS(DimDate)  -- снимаем фильтр по датам периода
+        REMOVEFILTERS(DimDate),
+        REMOVEFILTERS(FactOrderItems)
     )
+RETURN
+    COALESCE(Result, 0)
 
 Ушедшие клиенты =
 VAR PeriodStart = MIN(DimDate[Date])
@@ -163,20 +160,24 @@ VAR CustomersBefore =
     CALCULATETABLE(
         VALUES(FactOrderItems[UserKey]),
         FactOrderItems[OrderDate] < PeriodStart,
-        REMOVEFILTERS(DimDate)
+        REMOVEFILTERS(DimDate),
+        REMOVEFILTERS(FactOrderItems)
     )
-
 VAR CustomersInPeriod =
     CALCULATETABLE(
         VALUES(FactOrderItems[UserKey]),
         FactOrderItems[OrderDate] >= PeriodStart,
         FactOrderItems[OrderDate] <= PeriodEnd,
-        REMOVEFILTERS(DimDate)
+        REMOVEFILTERS(DimDate),
+        REMOVEFILTERS(FactOrderItems)
     )
 RETURN
     COUNTROWS(EXCEPT(CustomersBefore, CustomersInPeriod))
 
-
+Churn Rate =
+VAR Churn = DIVIDE([Ушедшие клиенты], [Клиенты на начало периода])
+RETURN
+    COALESCE(Churn, 0)
 Затраты на привлечение = SUM(FactMarketing[Cost])
 
 CAC (Customer Acquisition Cost) — стоимость привлечения одного клиента. 
